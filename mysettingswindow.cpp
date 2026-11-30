@@ -244,6 +244,19 @@ int CMySettingsWindow::Init(){
 	                                QString::fromUtf8("隐藏后仍可在面板里按住拖动"),
 	                                cbScrollBar));
 
+	// OSC 52 lets a program in the terminal (tmux/vim yank, a remote ssh
+	// session) put text on the phone clipboard.  On by default; the checkbox
+	// is the switch for users who do not want a remote session overwriting it.
+	QCheckBox *cbxOsc52 = new QCheckBox(QString::fromUtf8("允许"), lookCard);
+	cbxOsc52->setObjectName(tr("cbxOsc52"));
+	cbxOsc52->setChecked(settings.value("Osc52Write", 1).toInt() != 0);
+	QObject::connect(cbxOsc52, SIGNAL(toggled(bool)),
+	                 this, SLOT(onOsc52Toggled(bool)));
+	lookBody->addWidget(settingsRow(lookCard, QString::fromUtf8("远端写入剪贴板"),
+	                                QString::fromUtf8("程序用 OSC 52 把文字放进手机剪贴板；"
+	                                                  "关闭后忽略"),
+	                                cbxOsc52));
+
 	col->addWidget(lookCard);
 
 	buildKeyBarCard(content, col);
@@ -344,6 +357,13 @@ void CMySettingsWindow::on_cbScrollBar_currentIndexChanged(const QString &){
 
 	// Live: every bar on screen repaints with the new look.
 	UiTheme::setScrollBarMode(UiTheme::ScrollBarMode(mode));
+}
+
+void CMySettingsWindow::onOsc52Toggled(bool on)
+{
+	// Read at write time by Emulation::oscDispatch, so no live wiring.
+	QSettings settings;
+	settings.setValue("Osc52Write", on ? 1 : 0);
 }
 
 void CMySettingsWindow::on_btnClose_clicked(){

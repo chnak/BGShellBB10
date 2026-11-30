@@ -41,6 +41,7 @@
 #include <QtCore/QHash>
 #include <QtGui/QKeyEvent>
 #include <QtCore/QRegExp>
+#include <QtCore/QSettings>
 #include <QtCore/QTextStream>
 #include <QtCore/QThread>
 
@@ -73,6 +74,8 @@ Emulation::Emulation() :
   _codec(0),
   _decoder(0),
   _keyTranslator(0),
+  _oscScanState(OscScanIdle),
+  _oscOverflow(false),
   _usesMouse(false)
 {
 
@@ -269,13 +272,139 @@ void Emulation::sendMouseEvent(int /*buttons*/, int /*column*/, int /*row*/, int
 TODO: Character composition from the old code.  See #96536
 */
 
+/* A program names the window with
+ *
+ *     ESC ] <number> ; <text> BEL      or     ESC ] <number> ; <text> ESC \
+ *
+ * and, for OSC 52, puts text on the clipboard with
+ *
+ *     ESC ] 52 ; <selection> ; <base64> BEL/ST
+ *
+ * Konsole's parser ignores every OSC, and the old XtermHack path only
+ * recognised the BEL form.  This scanner runs on the decoded stream first:
+ * it removes each OSC from what the VT parser sees, reassembles sequences
+ * split across pty reads, accepts both terminators, and acts on the two
+ * commands with a user-visible effect.  Everything else passes through. */
+void Emulation::oscFeed(const QString &text, QString &visible)
+{
+    for (int i = 0; i < text.size(); ++i) {
+        const QChar ch = text.at(i);
+        switch (_oscScanState) {
+        case OscScanIdle:
+            if (ch.unicode() == 0x1b)
+                _oscScanState = OscScanEscape;
+            else
+                visible.append(ch);
+            break;
+        case OscScanEscape:
+            if (ch == QChar(']')) {
+                _oscScanState = OscScanBody;
+                _oscBody.clear();
+                _oscOverflow = false;
+            } else {
+                /* Not an OSC: the held ESC and this character belong to the
+                 * VT parser (CSI, ESC O, ...). */
+                visible.append(QChar(0x1b));
+                visible.append(ch);
+                _oscScanState = OscScanIdle;
+            }
+            break;
+        case OscScanBody:
+            if (ch.unicode() == 0x07) {          /* BEL */
+                oscDispatch();
+                _oscScanState = OscScanIdle;
+            } else if (ch.unicode() == 0x1b) {   /* maybe ST */
+                _oscScanState = OscScanBodyEscape;
+            } else if (!_oscOverflow) {
+                if (_oscBody.size() >= 256 * 1024)
+                    _oscOverflow = true;
+                else
+                    _oscBody.append(ch);
+            }
+            break;
+        case OscScanBodyEscape:
+            if (ch == QChar('\\')) {             /* ST: ESC \ */
+                oscDispatch();
+                _oscScanState = OscScanIdle;
+            } else {
+                /* A bare ESC ends the OSC (xterm) and may itself start a new
+                 * escape sequence, so give it to the parser. */
+                _oscScanState = OscScanIdle;
+                visible.append(QChar(0x1b));
+                if (ch.unicode() == 0x1b)
+                    _oscScanState = OscScanEscape;
+                else
+                    visible.append(ch);
+            }
+            break;
+        }
+    }
+}
+
+void Emulation::oscDispatch()
+{
+    if (_oscOverflow || _oscBody.isEmpty())
+        return;
+
+    const int sep = _oscBody.indexOf(';');
+    if (sep <= 0)
+        return;
+
+    bool ok = false;
+    const int number = _oscBody.left(sep).toInt(&ok);
+    if (!ok)
+        return;
+    const QString body = _oscBody.mid(sep + 1);
+
+    // 0 = icon + title, 1 = icon only, 2 = title only.  QTermWidget
+    // ignores 1; the tab strip shows the rest.
+    if (number == 0 || number == 1 || number == 2) {
+        emit titleChanged(number, body);
+        return;
+    }
+
+    if (number == 52) {
+        const int cut = body.indexOf(';');
+        if (cut < 0)
+            return;
+        const QString data = body.mid(cut + 1);
+        if (data.isEmpty() || data == QLatin1String("?"))
+            return;                    // clipboard read requests: not supported
+        if (QSettings().value("Osc52Write", 1).toInt() == 0)
+            return;                    // user turned remote writes off
+        /* Qt 4's fromBase64 is lenient in ways that changed across versions;
+         * keep only the alphabet and padding so the decoded text cannot
+         * depend on which characters the payload happened to contain. */
+        QByteArray encoded;
+        encoded.reserve(data.size());
+        for (int i = 0; i < data.size(); ++i) {
+            const ushort u = data.at(i).unicode();
+            if ((u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z') ||
+                (u >= '0' && u <= '9') || u == '+' || u == '/' ||
+                u == '-' || u == '_' || u == '=')
+                encoded.append(char(u));
+        }
+        const QByteArray raw = QByteArray::fromBase64(encoded);
+        if (raw.isEmpty())
+            return;
+        QApplication::clipboard()->setText(QString::fromUtf8(raw));
+    }
+}
+
 void Emulation::receiveData(const char* text, int length)
 {
 	emit stateSet(NOTIFYACTIVITY);
 
 	bufferedUpdate();
-    	
+
     QString unicodeText = _decoder->toUnicode(text,length);
+
+	// OSC 0/1/2 (title) and OSC 52 (clipboard) are handled here and removed
+	// from the stream; the VT parser never sees them.
+	QString visibleText;
+	visibleText.reserve(unicodeText.size());
+	oscFeed(unicodeText, visibleText);
+	unicodeText = visibleText;
 
 	// Colour emoji cannot be drawn as glyphs here (Qt 4 has no colour font
 	// support and the FreeType in the BB10 NDK is too old for it), so they are

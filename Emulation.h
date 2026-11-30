@@ -456,10 +456,27 @@ private slots:
 
 private:
 
+  /* OSC sequences (ESC ] ... BEL or ST) are invisible to the terminal, but
+   * two of them act on the app: OSC 0/1/2 renames the tab and OSC 52 puts
+   * text on the system clipboard.  The scanner runs on the decoded stream
+   * in receiveData(), before the VT parser, so both terminators work and a
+   * sequence split across pty reads is reassembled. */
+  enum OscScanState {
+    OscScanIdle = 0,
+    OscScanEscape,      /* saw ESC, waiting to see whether ']' follows */
+    OscScanBody,        /* inside ESC ] ... */
+    OscScanBodyEscape   /* inside the body, saw ESC (maybe ST "ESC \") */
+  };
+  void oscFeed(const QString &text, QString &visible);
+  void oscDispatch();
+  int     _oscScanState;
+  QString _oscBody;
+  bool    _oscOverflow;
+
   bool _usesMouse;
   QTimer _bulkTimer1;
   QTimer _bulkTimer2;
-  
+
 };
 
 }
