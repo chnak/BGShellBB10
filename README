@@ -280,10 +280,11 @@ settings, the panels and the dialogs read as one app:
 ## Quick commands and SSH hosts (gear -> 常用)
 
 Tapping the gear at the right end of the tab strip drops down a small menu with
-just two entries: **设置** (settings) / **常用** (common commands). Picking one
-opens a page inside the tab strip, next to the shells, so you can flip back to a
-terminal without leaving the screen. A swipe down from the top bezel opens the
-same menu. All on-screen UI text (menu, settings page, key-binding help) is in
+just two entries: **设置** (settings) / **常用** (common commands).
+**设置** opens a page inside the tab strip, next to the shells; **常用** opens a
+sheet over the current terminal - tap Run and the sheet gets out of the way so
+the output is on screen at once. A swipe down from the top bezel opens the same
+menu. All on-screen UI text (menu, settings page, key-binding help) is in
 Chinese; the donations button and its in-app purchase code have been removed.
 
 ### Commands

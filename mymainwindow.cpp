@@ -271,52 +271,26 @@ void CMyMainWindow::openSettingsTab()
 	sessionTabs->addPage(page, QString::fromUtf8("设置"));
 }
 
-void CMyMainWindow::openCommonTab()
+// The common commands are a sheet over the current terminal, not a page:
+// a command has to be seen running, and the sheet steps out of the way
+// once a row is picked, so the output is on screen at once.
+void CMyMainWindow::openCommonPanel()
 {
 	if (SystemMenu)
 		SystemMenu->hide();
 	if (!sessionTabs)
 		return;
 
-	int idx = findToolPage(QString::fromLatin1("commonPage"));
-	if (idx >= 0) {
-		sessionTabs->setCurrentIndex(idx);
-		return;
+	// The sheet belongs to a terminal.  If the settings page is in front,
+	// go back to the shell the user came from first.
+	QTermWidget *term = qobject_cast<QTermWidget *>(sessionTabs->currentPage());
+	if (!term) {
+		term = currentShell();
+		if (!term)
+			return;
+		sessionTabs->setCurrentIndex(sessionTabs->indexOfPage(term));
 	}
-
-	CCommandPanel *page = new CCommandPanel(sessionTabs);
-	page->setObjectName(QString::fromLatin1("commonPage"));
-	connect(page, SIGNAL(commandChosen(QString,bool)),
-	        this, SLOT(runCommonCommand(QString,bool)));
-	connect(page, SIGNAL(sshChosen(QString,QString,int,QString,QString)),
-	        this, SLOT(runCommonSsh(QString,QString,int,QString,QString)));
-	connect(page, SIGNAL(closeRequested()), this, SLOT(closeToolPage()));
-	sessionTabs->addPage(page, QString::fromUtf8("常用"));
-	page->popup();     // load the lists now that the page has room
-}
-
-// A command from the common list runs in a tab of its own.
-//
-// It used to be typed into whatever shell was in front.  That looked like
-// nothing happened: the user was still looking at the 常用 page and the
-// output was one tab away.  A tab of its own both shows the result at once
-// and leaves the shell the user was working in alone.
-void CMyMainWindow::runCommonCommand(const QString &command, bool run)
-{
-	QTermWidget *term = bgshellCreateSession();   // adds the tab and switches to it
-	if (!term)
-		return;
-	term->runQuickCommand(command, run);
-}
-
-void CMyMainWindow::runCommonSsh(const QString &user, const QString &host,
-                                 int port, const QString &identity,
-                                 const QString &password)
-{
-	QTermWidget *term = bgshellCreateSession();
-	if (!term)
-		return;
-	term->runSshConnection(user, host, port, identity, password);
+	term->toggleCommandPanel();
 }
 
 // The page asked to close itself.

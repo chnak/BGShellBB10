@@ -28,14 +28,10 @@ public slots:
     void sessionTitleChanged(const QString &title);
     // Show / dismiss the menu under the gear at the right of the strip.
     void sessionMenu();
-    // The two entries of that menu.  Each opens a page in the same strip, so
-    // the settings and the common commands sit next to the shells.
+    // The two entries of that menu.  Settings opens as a page of the
+    // strip; the common commands open as a sheet over the terminal.
     void openSettingsTab();
-    void openCommonTab();
-    // A command from the common list goes into the shell that is in front.
-    void runCommonCommand(const QString &command, bool run);
-    void runCommonSsh(const QString &user, const QString &host, int port,
-                      const QString &identity, const QString &password);
+    void openCommonPanel();
 
 protected:
     // QEvent::PlatformPanel only arrives for the swipe-DOWN edge gesture, so

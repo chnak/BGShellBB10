@@ -728,7 +728,7 @@ int main(int argc, char *argv[])
     QObject::connect(SystemMenu, SIGNAL(settingsRequested()),
                      mainWindow, SLOT(openSettingsTab()));
     QObject::connect(SystemMenu, SIGNAL(commonRequested()),
-                     mainWindow, SLOT(openCommonTab()));
+                     mainWindow, SLOT(openCommonPanel()));
 
     mainWindow->show();    
 

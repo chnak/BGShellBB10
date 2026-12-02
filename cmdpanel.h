@@ -52,8 +52,6 @@ signals:
 	void commandChosen(const QString &command, bool run);
 	void sshChosen(const QString &user, const QString &host, int port,
 	               const QString &identity, const QString &password);
-	/** The user asked to close this page. */
-	void closeRequested();
 
 protected:
 	void paintEvent(QPaintEvent *event);

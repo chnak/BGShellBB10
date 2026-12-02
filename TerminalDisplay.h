@@ -411,10 +411,12 @@ public:
     bool imeTrackpadStep(int dx, int dy);
     bool imeTrackpadClick();
 
-    // Quick commands / saved SSH hosts.  The panel is a page of the tab
-    // strip; commands and the ssh command line are written straight into
-    // the pty, so they behave exactly like typing (editable, shell
-    // history, ...).
+    // Quick commands / saved SSH hosts.  The panel is a sheet over this
+    // terminal; commands and the ssh command line are written straight
+    // into the pty, so they behave exactly like typing (editable, shell
+    // history, ...).  The sheet dismisses itself once a row is run, so
+    // the output is on screen at once.
+    void toggleCommandPanel();
     void sendToShell(const QByteArray &bytes);
 
     /**
@@ -850,6 +852,7 @@ private:
     CKeyBar*      _keyBar;     // custom key strip, created lazily
     bool          _keyBarOn;   // strip visible (QSettings KeyBarOn)
     void refreshBottomReserve();   // strip heights -> pty rows
+    CCommandPanel* _cmdPanel;  // quick commands / ssh hosts, created lazily
     QString       _sshPendingPwd; // password waiting for the ssh prompt
     QString       _sshTail;       // last output chars, catches split prompts
     QTimer*       _sshPwdTimer;   // gives up waiting after a while

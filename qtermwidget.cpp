@@ -248,6 +248,11 @@ void QTermWidget::sendText(QString &text)
     m_impl->m_session->sendText(text); 
 }
 
+void QTermWidget::toggleCommandPanel()
+{
+    m_impl->m_terminalDisplay->toggleCommandPanel();
+}
+
 void QTermWidget::runQuickCommand(const QString &command, bool run)
 {
     if (!m_impl || !m_impl->m_terminalDisplay)

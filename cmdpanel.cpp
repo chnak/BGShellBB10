@@ -298,15 +298,16 @@ void CCommandPanel::paintEvent(QPaintEvent *)
 {
 	QPainter p(this);
 	p.setRenderHint(QPainter::Antialiasing, true);
-	// The page background, the same tone the terminal uses.
-	p.fillRect(rect(), UiTheme::Bg);
+	p.fillRect(rect(), QColor(0x0b, 0x0e, 0x11, 250));
 }
 
 void CCommandPanel::popup()
 {
-	// The panel is a page of the tab strip now, so the strip gives it
-	// its geometry; the panel only has to load the lists and come to
-	// the front.
+	// A sheet over the terminal it belongs to: it covers that terminal
+	// only, and dismisses itself once a row is run.
+	if (!parentWidget())
+		return;
+	setGeometry(0, 0, parentWidget()->width(), parentWidget()->height());
 	reload();
 	setPage(_page);
 	show();
@@ -586,9 +587,7 @@ void CCommandPanel::onCancel()
 
 void CCommandPanel::onClose()
 {
-	// As a page of the strip, hiding would leave a tab that shows
-	// nothing.  The strip is told to close the page instead.
-	emit closeRequested();
+	hide();
 }
 
 // ---------------------------------------------------------------- storage --
