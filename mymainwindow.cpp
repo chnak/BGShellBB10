@@ -295,10 +295,15 @@ void CMyMainWindow::openCommonTab()
 	page->popup();     // load the lists now that the page has room
 }
 
-// A command from the common list goes into the shell that is in front.
+// A command from the common list runs in a tab of its own.
+//
+// It used to be typed into whatever shell was in front.  That looked like
+// nothing happened: the user was still looking at the 常用 page and the
+// output was one tab away.  A tab of its own both shows the result at once
+// and leaves the shell the user was working in alone.
 void CMyMainWindow::runCommonCommand(const QString &command, bool run)
 {
-	QTermWidget *term = currentShell();
+	QTermWidget *term = bgshellCreateSession();   // adds the tab and switches to it
 	if (!term)
 		return;
 	term->runQuickCommand(command, run);
@@ -308,7 +313,7 @@ void CMyMainWindow::runCommonSsh(const QString &user, const QString &host,
                                  int port, const QString &identity,
                                  const QString &password)
 {
-	QTermWidget *term = currentShell();
+	QTermWidget *term = bgshellCreateSession();
 	if (!term)
 		return;
 	term->runSshConnection(user, host, port, identity, password);
