@@ -1,5 +1,6 @@
 #include "csessiontabs.h"
 #include "uitheme.h"
+#include "qtermwidget.h"
 
 #include <QtGui>
 #include <math.h>
@@ -149,6 +150,15 @@ void CSessionTabs::removePage(int index)
 	update();
 }
 
+// A tool page is not a shell session: it has no pty, and closing it must
+// not take the last terminal with it.
+bool CSessionTabs::isToolPage(int index) const
+{
+	if (index < 0 || index >= _pages.size())
+		return false;
+	return qobject_cast<QTermWidget *>(_pages.at(index)) == NULL;
+}
+
 QWidget *CSessionTabs::currentPage() const
 {
 	if (_current < 0 || _current >= _pages.size())
@@ -214,6 +224,15 @@ QString CSessionTabs::pageTitle(int index) const
 	if (index < 0 || index >= _titles.size())
 		return QString();
 	return _titles.at(index);
+}
+
+int CSessionTabs::indexOfPage(QWidget *page) const
+{
+	for (int i = 0; i < _pages.size(); ++i) {
+		if (_pages.at(i) == page)
+			return i;
+	}
+	return -1;
 }
 
 void CSessionTabs::refreshMetrics()

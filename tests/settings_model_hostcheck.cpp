@@ -48,28 +48,28 @@ int main()
 	static CSessionTabs tabs;
 	mainWindow = &win;
 
-	// ---- the two lists are the same -------------------------------------
-	const QList<SettingsItem> quick = settingsQuickItems();
-	check(!quick.isEmpty(), "the quick list has rows");
-	check(quick.size() == 5, "the quick list has five rows");
+	// ---- the list ------------------------------------------------------
+	const QList<SettingsItem> all = settingsItems();
+	check(!all.isEmpty(), "the settings list has rows");
+	check(all.size() == 5, "the settings list has five rows");
 
-	// The keys the two surfaces have in common.
+	// The keys the page lays out.
 	const char *expectKeys[] = { "FontSize", "HistorySize", "ScrollBar",
 	                             "Osc52Write", "HttpProxyOn" };
 	for (int i = 0; i < 5; ++i) {
-		const SettingsItem it = quick.at(i);
+		const SettingsItem it = all.at(i);
 		check(it.key == QString(expectKeys[i]),
-		      "quick row order and key");
-		check(!it.label.isEmpty(), "quick row has a label");
-		check(!it.hint.isEmpty(), "quick row has a hint");
+		      "row order and key");
+		check(!it.label.isEmpty(), "row has a label");
+		check(!it.hint.isEmpty(), "row has a hint");
 	}
 
 	// The page asks for the rows by key, so it gets the same items.
 	for (int i = 0; i < 5; ++i) {
 		const SettingsItem byKey = settingsItemForKey(QString(expectKeys[i]));
-		check(byKey.key == quick.at(i).key, "the page gets the same row by key");
-		check(byKey.label == quick.at(i).label, "the page gets the same label");
-		check(byKey.choices == quick.at(i).choices,
+		check(byKey.key == all.at(i).key, "the page gets the same row by key");
+		check(byKey.label == all.at(i).label, "the page gets the same label");
+		check(byKey.choices == all.at(i).choices,
 		      "the page gets the same choices");
 	}
 

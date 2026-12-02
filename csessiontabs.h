@@ -36,6 +36,15 @@ public:
 	void setPageTitle(int index, const QString &title);
 	QString pageTitle(int index) const;
 
+	/** Which page a widget is on, or -1 when it is not in the strip. */
+	int indexOfPage(QWidget *page) const;
+
+	/**
+	 * True when the page is a tool page (settings, common commands) rather
+	 * than a shell session.  A tool page has no pty of its own.
+	 */
+	bool isToolPage(int index) const;
+
 	/** Forget cached text metrics (UI font changed in the settings page). */
 	void refreshMetrics();
 

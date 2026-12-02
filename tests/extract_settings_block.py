@@ -69,7 +69,7 @@ def main():
     m_a, m_b = slice_between(
         cpp_lines,
         lambda l: l.startswith('SettingsItem SettingsItem::choice'),
-        lambda l: l.startswith('QPixmap settingsIconForKey'),
+        lambda l: l.startswith('// The control for one row:'),
         'the model methods')
 
     out = []

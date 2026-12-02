@@ -343,11 +343,26 @@ static bool bgshellAskLastTab(const QString &title, const QString &text,
     return box.clickedButton() == bDo;
 }
 
+// How many pages of the strip are real shells.  The settings page and the
+// common commands are pages too, but closing the last shell must still ask
+// before the app goes away.
+static int bgshellShellCount()
+{
+    if (!sessionTabs)
+        return 0;
+    int n = 0;
+    for (int i = 0; i < sessionTabs->count(); ++i) {
+        if (!sessionTabs->isToolPage(i))
+            ++n;
+    }
+    return n;
+}
+
 void bgshellCloseSession(int index)
 {
     if (!sessionTabs)
         return;
-    if (sessionTabs->count() <= 1) {
+    if (bgshellShellCount() <= 1 && sessionTabs->count() <= 1) {
         // removePage() refuses to empty the tab bar, so the last tab has to go
         // through the window.
         if (bgshellAskLastTab(QString::fromUtf8("关闭最后一个标签页"),
@@ -366,7 +381,9 @@ void bgshellSessionEnded(int index)
 {
     if (!sessionTabs)
         return;
-    if (sessionTabs->count() > 1) {
+    // The other pages of the strip may be the settings and the common
+    // commands; only a live shell elsewhere means the app keeps working.
+    if (bgshellShellCount() > 1) {
         sessionTabs->removePage(index);
         return;
     }
@@ -682,9 +699,10 @@ int main(int argc, char *argv[])
     sessionTabs = new CSessionTabs(mainWindow);
     sessionTabs->setGeometry(0, 0, r.width() + 1, r.height() - nKBHeight);
 
-    // The settings card.  It is a sibling of the tab strip, anchored below the
-    // gear at its right end (mysystemmenu.cpp), so it must be raised when it
-    // opens.  A swipe down from the top bezel still brings it up as well.
+    // The menu under the gear.  It is a sibling of the tab strip, anchored
+    // below the gear at its right end (mysystemmenu.cpp), so it must be
+    // raised when it opens.  A swipe down from the top bezel brings it up
+    // as well.  Its two entries open a page of the tab strip.
     SystemMenu = new CMySystemMenu(mainWindow);
     SystemMenu->MenuInit();
 
@@ -707,6 +725,10 @@ int main(int argc, char *argv[])
                      mainWindow, SLOT(sessionClose(int)));
     QObject::connect(sessionTabs, SIGNAL(settingsRequested()),
                      mainWindow, SLOT(sessionMenu()));
+    QObject::connect(SystemMenu, SIGNAL(settingsRequested()),
+                     mainWindow, SLOT(openSettingsTab()));
+    QObject::connect(SystemMenu, SIGNAL(commonRequested()),
+                     mainWindow, SLOT(openCommonTab()));
 
     mainWindow->show();    
 

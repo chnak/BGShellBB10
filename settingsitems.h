@@ -1,16 +1,10 @@
 /*
- * The settings that both the quick card and the full page show.
+ * The settings, defined once.
  *
- * Two surfaces need the same handful of options: the card that opens from
- * the gear in the tab strip, and the full settings page.  If each one read
- * QSettings and applied changes on its own, they would drift - the card
- * would show a stale value, or a toggle would only work in one of them.
- *
- * So the options live here once: a row knows its key, its label, its hint,
- * how to read the current value and how to apply a new one.  Both surfaces
- * build their rows from this list and change them through the helpers at the
- * bottom of this file, so a value shown in the card is the value the page
- * shows.
+ * The settings page (a tab of its own, opened from the gear) shows these
+ * rows.  Each row knows its key, its label, its hint, how to read the
+ * current value and how to apply a new one, so the page only has to lay the
+ * rows out and connect them.
  *
  * "Apply" means "make it effective right now", not just "write it down":
  * the font size and the history size change the running terminal, the
@@ -24,8 +18,6 @@
 #include <QtCore/QPair>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
-#include <QtGui/QColor>
-#include <QtGui/QPixmap>
 
 class QObject;
 class QWidget;
@@ -78,52 +70,34 @@ public:
 	bool applyValue(const QString &value) const;
 	bool applyToggle(bool on) const;
 
-	// A one-line summary of the current state, for the menu rows.
+	// A one-line summary of the current state.
 	QString summary() const;
 
 	// The label a value gets, even when it is not one of the listed ones.
 	QString labelForValue(const QString &value) const;
 };
 
-// Every option the quick card offers, in display order.  The full settings
-// page shows the same options (plus the ones that need room, like the key
-// strip editor).
-QList<SettingsItem> settingsQuickItems();
+// Every option, in display order.
+QList<SettingsItem> settingsItems();
 
-// One option by its key, so a surface can put the rows it wants into the
-// card it wants them in.
+// One option by its key, so a surface can put the rows it wants where it
+// wants them.
 SettingsItem settingsItemForKey(const QString &key);
 
-// The drawn icon for a row.  The device fonts have no glyph for these, so
-// they are painted.
-QPixmap settingsIconForKey(const QString &key, const QColor &color);
-
-// Build the widget for one row: the icon on the left, the label and its
-// hint in the middle, the control on the right.
+// Build the widget for one row: the label on the left, the control on the
+// right.
 //
 // `controlOut` receives the control itself (a combo box or a checkable
 // button) so the caller can wire its change signal - Qt 4 has no way to
 // connect a signal to a lambda, and the caller owns a slot anyway.
 //
 // `extra` is an optional widget shown just left of the control (the settings
-// page uses it for the font sample).  `withHint` switches the little grey
-// explanation line off - the card is short on room and the control already
-// shows the value.
+// page uses it for the font sample).
 QWidget *settingsItemWidget(const SettingsItem &item,
                             QWidget *parent,
                             const char *objectNamePrefix,
                             QWidget **controlOut,
-                            QWidget *extra = 0,
-                            bool withHint = true);
-
-// The same row, but with the drawn icon in front of the label.  The card
-// uses this: the icon tells the rows apart at a glance, which matters when
-// the card is only a few hundred pixels wide.
-QWidget *settingsItemWidgetWithIcon(const SettingsItem &item,
-                                    QWidget *parent,
-                                    const char *objectNamePrefix,
-                                    QWidget **controlOut,
-                                    bool withHint = true);
+                            QWidget *extra = 0);
 
 // Make sure the stored value is among the combo's items, and select it.
 //
@@ -134,8 +108,7 @@ QWidget *settingsItemWidgetWithIcon(const SettingsItem &item,
 void settingsSyncCombo(QComboBox *combo, const SettingsItem &item);
 
 // Read the new value off a control built by settingsItemWidget() and apply
-// it.  This is the one place a change turns into an effect, so the card and
-// the page cannot behave differently.
+// it.  This is the one place a change turns into an effect.
 bool settingsApplyFromControl(const SettingsItem &item, QObject *control);
 
 // Show the stored value in the control again (after a change elsewhere).

@@ -277,11 +277,14 @@ settings, the panels and the dialogs read as one app:
   option with a one-line explanation.
 * **The dropped-connection strip** is a rounded amber card now, not a red box.
 
-## Quick commands and SSH hosts (swipe-down menu -> Cmds / SSH)
+## Quick commands and SSH hosts (gear -> 常用)
 
-The swipe-down menu now has two buttons: **设置** (settings) / **命令 / SSH**.
-All on-screen UI text (menu, settings window, key-binding help) is in Chinese; the
-donations button and its in-app purchase code have been removed.
+Tapping the gear at the right end of the tab strip drops down a small menu with
+just two entries: **设置** (settings) / **常用** (common commands). Picking one
+opens a page inside the tab strip, next to the shells, so you can flip back to a
+terminal without leaving the screen. A swipe down from the top bezel opens the
+same menu. All on-screen UI text (menu, settings page, key-binding help) is in
+Chinese; the donations button and its in-app purchase code have been removed.
 
 ### Commands
 

@@ -248,9 +248,21 @@ void QTermWidget::sendText(QString &text)
     m_impl->m_session->sendText(text); 
 }
 
-void QTermWidget::toggleCommandPanel()
+void QTermWidget::runQuickCommand(const QString &command, bool run)
 {
-    m_impl->m_terminalDisplay->toggleCommandPanel();
+    if (!m_impl || !m_impl->m_terminalDisplay)
+        return;
+    m_impl->m_terminalDisplay->onQuickCommand(command, run);
+}
+
+void QTermWidget::runSshConnection(const QString &user, const QString &host,
+                                    int port, const QString &identity,
+                                    const QString &password)
+{
+    if (!m_impl || !m_impl->m_terminalDisplay)
+        return;
+    m_impl->m_terminalDisplay->runSshConnection(user, host, port,
+                                                 identity, password);
 }
 
 bool QTermWidget::imeTrackpadStep(int dx, int dy)

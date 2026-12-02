@@ -1,13 +1,17 @@
 /*
  * Quick commands + saved SSH hosts for BGShellBB10.
  *
- * Two pages in one overlay:
+ * Two pages in one panel:
  *   Commands - a named list of shell one-liners. Tap a row, then either
  *              "Insert" (puts the text on the current command line, so it can
  *              still be edited) or "Run" (text + Enter).
  *   SSH      - host / user / port / key / optional password. "Connect" types
  *              the ssh command line and, when a password was saved, lets
  *              TerminalDisplay answer the password prompt through the pty.
+ *
+ * The panel is a page of the tab strip, next to the shells.  It used to be
+ * an overlay on top of the terminal; as a page it can be edited and left
+ * open while the user looks at a shell.
  *
  * Everything is stored in QSettings next to FontSize/ImeOn:
  *   QuickCommands = QStringList "name\tcommand"
@@ -37,6 +41,8 @@ class CCommandPanel : public QWidget
 public:
 	explicit CCommandPanel(QWidget *parent = 0);
 
+	/** Show the panel and load the lists.  A page of the strip needs this
+	 *  when it comes to the front. */
 	void popup();
 	void dismiss();
 	bool isOpen() const { return isVisible(); }
@@ -46,6 +52,8 @@ signals:
 	void commandChosen(const QString &command, bool run);
 	void sshChosen(const QString &user, const QString &host, int port,
 	               const QString &identity, const QString &password);
+	/** The user asked to close this page. */
+	void closeRequested();
 
 protected:
 	void paintEvent(QPaintEvent *event);

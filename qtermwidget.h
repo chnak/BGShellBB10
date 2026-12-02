@@ -91,8 +91,12 @@ public:
     bool imeTrackpadStep(int dx, int dy);
     bool imeTrackpadClick();
 
-    // Quick commands / saved SSH hosts (system menu -> "Cmds").
-    void toggleCommandPanel();
+    // Run a saved command / open a saved SSH host in THIS session.  The
+    // common commands live in a page of their own, so they have to be told
+    // which shell they are talking to.
+    void runQuickCommand(const QString &command, bool run);
+    void runSshConnection(const QString &user, const QString &host, int port,
+                          const QString &identity, const QString &password);
 
     // Multi-session support: hand this widget its own pty/shell.  Without it
     // the widget would ask Konsole's Session to fork a shell through the

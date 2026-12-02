@@ -1,6 +1,5 @@
 /*
- * The settings that both the quick card and the full page show.
- * See settingsitems.h for why the two surfaces share one list.
+ * The settings, defined once.  See settingsitems.h.
  */
 #include "settingsitems.h"
 
@@ -10,8 +9,6 @@
 #include <QtGui/QFont>
 #include <QtGui/QHBoxLayout>
 #include <QtGui/QLabel>
-#include <QtGui/QPainter>
-#include <QtGui/QPainterPath>
 #include <QtGui/QToolButton>
 #include <QtGui/QVBoxLayout>
 #include <QtGui/QWidget>
@@ -28,7 +25,7 @@ void bgshellApplyFont();
 
 namespace {
 
-// The keys the two surfaces share with the settings page.
+// The keys the settings page uses.
 const char *kFontSize   = "FontSize";
 const char *kHistory    = "HistorySize";
 const char *kScrollBar  = "ScrollBar";
@@ -156,8 +153,8 @@ bool SettingsItem::applyValue(const QString &value) const
 
 	// The stored type is an int for these keys, because the rest of the app
 	// reads them as ints (mainWindow reads FontSize, uitheme reads
-	// ScrollBar).  Keeping the type the same means the two surfaces can
-	// never disagree about what is stored.
+	// ScrollBar).  Keeping the type the same means the page cannot disagree
+	// with the rest of the app about what is stored.
 	if (key == QLatin1String(kFontSize)) {
 		// The font size changes the grid, so it takes effect on the running
 		// terminal right away - not on the next start.
@@ -208,7 +205,7 @@ bool SettingsItem::applyValue(const QString &value) const
 	return false;
 }
 
-QList<SettingsItem> settingsQuickItems()
+QList<SettingsItem> settingsItems()
 {
 	QList<SettingsItem> items;
 
@@ -259,69 +256,14 @@ QList<SettingsItem> settingsQuickItems()
 	return items;
 }
 
-// Look up one item by its key, so a surface can place the options it wants
-// into the card it wants them in.
 SettingsItem settingsItemForKey(const QString &key)
 {
-	const QList<SettingsItem> items = settingsQuickItems();
+	const QList<SettingsItem> items = settingsItems();
 	for (int i = 0; i < items.size(); ++i) {
 		if (items.at(i).key == key)
 			return items.at(i);
 	}
 	return SettingsItem();
-}
-
-// The drawn icon for a row.  The device fonts have no glyph for these, so
-// they are painted: a big A for the font size, lines for the history, a
-// bar for the scrollbar, a sheet for the clipboard, a globe for the proxy.
-QPixmap settingsIconForKey(const QString &key, const QColor &color)
-{
-	QPixmap pm(44, 44);
-	pm.fill(Qt::transparent);
-	QPainter p(&pm);
-	p.setRenderHint(QPainter::Antialiasing, true);
-
-	QPen pen(color);
-	pen.setWidth(3);
-	pen.setCapStyle(Qt::RoundCap);
-	pen.setJoinStyle(Qt::RoundJoin);
-	p.setPen(pen);
-
-	if (key == QLatin1String(kFontSize)) {
-		// A capital A, drawn as strokes so no font is needed.
-		p.drawLine(10, 36, 22, 8);
-		p.drawLine(22, 8, 34, 36);
-		p.drawLine(15, 26, 29, 26);
-	} else if (key == QLatin1String(kHistory)) {
-		// Three lines of scrollback, the bottom one dimmer.
-		p.drawLine(8, 14, 36, 14);
-		p.drawLine(8, 22, 30, 22);
-		p.setPen(QPen(color.darker(160), 3, Qt::SolidLine, Qt::RoundCap));
-		p.drawLine(8, 30, 36, 30);
-	} else if (key == QLatin1String(kScrollBar)) {
-		// A track with a handle in it.
-		p.drawRoundedRect(QRectF(15, 6, 14, 32), 7, 7);
-		p.setBrush(color);
-		p.drawRoundedRect(QRectF(18, 12, 8, 12), 4, 4);
-	} else if (key == QLatin1String(kOsc52)) {
-		// A sheet of paper with a folded corner.
-		p.drawLine(10, 8, 26, 8);
-		p.drawLine(26, 8, 34, 16);
-		p.drawLine(34, 16, 34, 36);
-		p.drawLine(34, 36, 10, 36);
-		p.drawLine(10, 36, 10, 8);
-		p.drawLine(26, 8, 26, 16);
-		p.drawLine(26, 16, 34, 16);
-	} else if (key == QLatin1String(kProxy)) {
-		// A globe.
-		p.drawEllipse(QRectF(8, 8, 28, 28));
-		p.drawLine(8, 22, 36, 22);
-		p.drawArc(QRectF(8, 8, 28, 28), 60 * 16, 120 * 16);
-		p.drawArc(QRectF(8, 8, 28, 28), 240 * 16, 120 * 16);
-	}
-
-	p.end();
-	return pm;
 }
 
 // The control for one row: a checkable button for a switch, a combo box for
@@ -375,8 +317,7 @@ QWidget *settingsItemWidget(const SettingsItem &item,
                             QWidget *parent,
                             const char *objectNamePrefix,
                             QWidget **controlOut,
-                            QWidget *extra,
-                            bool withHint)
+                            QWidget *extra)
 {
 	QWidget *w = new QWidget(parent);
 	QHBoxLayout *h = new QHBoxLayout(w);
@@ -400,7 +341,7 @@ QWidget *settingsItemWidget(const SettingsItem &item,
 	t->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
 	text->addWidget(t);
 
-	if (withHint && !item.hint.isEmpty()) {
+	if (!item.hint.isEmpty()) {
 		QLabel *d = new QLabel(item.hint, w);
 		d->setWordWrap(true);
 		d->setMinimumWidth(0);
@@ -417,66 +358,13 @@ QWidget *settingsItemWidget(const SettingsItem &item,
 	// border.
 	QComboBox *cb = qobject_cast<QComboBox *>(control);
 	if (cb != NULL) {
-		const int cap = qMax(150, QApplication::desktop()->screenGeometry(0).width() * 2 / 5);
+		const int cap = qMax(150, QApplication::desktop()->screenGeometry(0).width() / 3);
 		if (cb->maximumWidth() > cap)
 			cb->setMaximumWidth(cap);
 	}
 
 	if (extra)
 		h->addWidget(extra, 0, Qt::AlignVCenter);
-	h->addWidget(control, 0, Qt::AlignVCenter);
-	return w;
-}
-
-// The same row, but with the drawn icon in front of the label.  The card
-// uses this: the icon tells the rows apart at a glance, which matters when
-// the card is only a few hundred pixels wide.
-QWidget *settingsItemWidgetWithIcon(const SettingsItem &item,
-                                    QWidget *parent,
-                                    const char *objectNamePrefix,
-                                    QWidget **controlOut,
-                                    bool withHint)
-{
-	QWidget *w = new QWidget(parent);
-	QHBoxLayout *h = new QHBoxLayout(w);
-	h->setContentsMargins(0, 4, 0, 4);
-	h->setSpacing(14);
-
-	QLabel *icon = new QLabel(w);
-	icon->setPixmap(settingsIconForKey(item.key, UiTheme::TextDim));
-	icon->setFixedSize(44, 44);
-	icon->setStyleSheet(QString("QLabel { background: transparent; }"));
-	h->addWidget(icon, 0, Qt::AlignVCenter);
-
-	QVBoxLayout *text = new QVBoxLayout;
-	text->setContentsMargins(0, 0, 0, 0);
-	text->setSpacing(3);
-
-	QLabel *t = new QLabel(item.label, w);
-	t->setStyleSheet(QString("QLabel { color: %1; font-size: 25px; }")
-	                     .arg(UiTheme::hex(UiTheme::Text)));
-	t->setWordWrap(true);
-	t->setMinimumWidth(0);
-	t->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-	text->addWidget(t);
-
-	if (withHint && !item.hint.isEmpty()) {
-		QLabel *d = new QLabel(item.hint, w);
-		d->setWordWrap(true);
-		d->setMinimumWidth(0);
-		d->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-		d->setStyleSheet(UiTheme::subtitleStyle());
-		text->addWidget(d);
-	}
-	h->addLayout(text, 1);
-
-	QWidget *control = makeControl(item, w, objectNamePrefix, controlOut);
-	QComboBox *cb = qobject_cast<QComboBox *>(control);
-	if (cb != NULL) {
-		const int cap = qMax(130, QApplication::desktop()->screenGeometry(0).width() / 5);
-		if (cb->maximumWidth() > cap)
-			cb->setMaximumWidth(cap);
-	}
 	h->addWidget(control, 0, Qt::AlignVCenter);
 	return w;
 }
@@ -536,14 +424,11 @@ void settingsSyncCombo(QComboBox *combo, const SettingsItem &item)
 // it.
 //
 // The control is either a combo box (its current data is the value) or a
-// checkable button (checked means the first choice, "1").  Both surfaces go
-// through here, so a change means the same thing in the card and on the
-// full page.
+// checkable button (checked means the first choice, "1").
 bool settingsApplyFromControl(const SettingsItem &item, QObject *control)
 {
 	QComboBox *cb = qobject_cast<QComboBox *>(control);
 	if (cb != NULL) {
-		// Qt 4 has no currentData(); the value is the item data.
 		const QString value = cb->itemData(cb->currentIndex()).toString();
 		if (value.isEmpty())
 			return false;

@@ -411,10 +411,10 @@ public:
     bool imeTrackpadStep(int dx, int dy);
     bool imeTrackpadClick();
 
-    // Quick commands / saved SSH hosts. The overlay is opened from the system
-    // menu; commands and the ssh command line are written straight into the
-    // pty, so they behave exactly like typing (editable, shell history, ...).
-    void toggleCommandPanel();
+    // Quick commands / saved SSH hosts.  The panel is a page of the tab
+    // strip; commands and the ssh command line are written straight into
+    // the pty, so they behave exactly like typing (editable, shell
+    // history, ...).
     void sendToShell(const QByteArray &bytes);
 
     /**
@@ -850,7 +850,6 @@ private:
     CKeyBar*      _keyBar;     // custom key strip, created lazily
     bool          _keyBarOn;   // strip visible (QSettings KeyBarOn)
     void refreshBottomReserve();   // strip heights -> pty rows
-    CCommandPanel* _cmdPanel;  // quick commands / ssh hosts, created lazily
     QString       _sshPendingPwd; // password waiting for the ssh prompt
     QString       _sshTail;       // last output chars, catches split prompts
     QTimer*       _sshPwdTimer;   // gives up waiting after a while

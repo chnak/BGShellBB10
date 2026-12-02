@@ -37,7 +37,6 @@
 // terminal where every other tap answers at once.
 static const int kHoldLineMs = 700;
 static const int kHoldMenuMs = 600;
-#include "cmdpanel.h"
 #include "cshell.h"      // CShellSession::send() - per-tab input path
 
 // Qt
@@ -386,7 +385,7 @@ TerminalDisplay::TerminalDisplay(QWidget *parent)
 ,_imeBadge(0)
 ,_keyBar(0)
 ,_keyBarOn(false)
-,_cmdPanel(0)
+
 ,_sshPwdTimer(0)
 ,_sshPwdTries(0)
 ,_lastSshPort(22)
@@ -3859,27 +3858,8 @@ void TerminalDisplay::sendToShell(const QByteArray &bytes)
 	writeInputBytes(bytes.constData(), bytes.size());
 }
 
-void TerminalDisplay::toggleCommandPanel()
-{
-	if (!_cmdPanel) {
-		_cmdPanel = new CCommandPanel(this);
-		connect(_cmdPanel, SIGNAL(commandChosen(QString,bool)),
-		        this, SLOT(onQuickCommand(QString,bool)));
-		connect(_cmdPanel, SIGNAL(sshChosen(QString,QString,int,QString,QString)),
-		        this, SLOT(runSshConnection(QString,QString,int,QString,QString)));
-	}
-
-	if (_cmdPanel->isOpen())
-		_cmdPanel->dismiss();
-	else
-		_cmdPanel->popup();
-}
-
 void TerminalDisplay::onQuickCommand(const QString &command, bool run)
 {
-	if (_cmdPanel)
-		_cmdPanel->dismiss();
-
 	// A saved snippet may contain line breaks; the pty wants a carriage return
 	// for each of them, just like pressing Enter.
 	QString text = command;
@@ -4020,9 +4000,6 @@ void TerminalDisplay::runSshConnection(const QString &user, const QString &host,
         cmd += " " + user + "@" + host;
     else
         cmd += " " + host;
-
-    if (_cmdPanel)
-        _cmdPanel->dismiss();
 
     sendToShell(cmd.toUtf8());
     sendToShell(QByteArray(1, '\r'));
