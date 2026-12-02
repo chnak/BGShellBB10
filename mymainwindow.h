@@ -36,6 +36,8 @@ private:
     int  _menuDownY;     // screen Y where the current touch started
     bool _menuTracking;  // that touch began while the card was open
     bool _menuSwallow;   // ...it landed on the terminal: eat the whole gesture
+    bool _menuInScroll;  // ...it began inside the card's scroll area, so an
+                          // upward drag is a scroll and not a dismissal
 };
 
 #endif

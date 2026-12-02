@@ -42,7 +42,8 @@ CMyMainWindow::CMyMainWindow() :
 	QMainWindow(),
 	_menuDownY(0),
 	_menuTracking(false),
-	_menuSwallow(false)
+	_menuSwallow(false),
+	_menuInScroll(false)
 {
 	// Behind the terminal (e.g. while the keyboard resizes it) never show
 	// the default grey: paint the same backdrop the terminal uses.
@@ -68,18 +69,16 @@ bool CMyMainWindow::event(QEvent *e){
 	if (e->type() ==  QEvent::PlatformPanel){
 		// Swipe-down detected
 		if (SystemMenu->wdgSettingsWindow){
-			// Swipe when Settings window is active
-			// Save Proxy Settings
-			QSettings settings;
-			if (SystemMenu->wdgSettingsWindow->cbxProxyOn->isChecked())
-				settings.setValue("HttpProxyOn", 1);
-			else
-				settings.setValue("HttpProxyOn", 0);
-			ReadAndApplyProxySettings();
-
+			// The full settings page is open: close it and stop there.  The
+			// quick card stays as it was, so the swipe that dismisses the
+			// page does not also open the card behind it.
+			//
+			// Everything on the page is applied the moment it changes, so
+			// there is nothing to save on the way out.
 			SystemMenu->wdgSettingsWindow->close();
-			delete SystemMenu->wdgSettingsWindow;
+			SystemMenu->wdgSettingsWindow->deleteLater();
 			SystemMenu->wdgSettingsWindow = NULL;
+			return QMainWindow::event(e);
 		}
 		if (SystemMenu->isVisible()){
 			SystemMenu->hide();
@@ -90,6 +89,29 @@ bool CMyMainWindow::event(QEvent *e){
 	}
 	return QMainWindow::event(e);
 }
+
+// True when the object is one of ours: the card, something inside it (a
+// combo box popup is a top level window, but its parent is still the combo),
+// or the settings page.  A tap on one of these is not a tap "outside".
+static bool belongsToUs(QObject *obj, QWidget *card, QWidget *page)
+{
+	for (QObject *o = obj; o != NULL; o = o->parent()) {
+		if (o == card || o == page)
+			return true;
+	}
+	return false;
+}
+
+// The tab strip at the top of the screen.  It stays usable while the card is
+// open, so a tap there must reach it and not be swallowed.
+static QRect tabStripRect()
+{
+	if (!sessionTabs)
+		return QRect();
+	return QRect(sessionTabs->mapToGlobal(QPoint(0, 0)),
+	             QSize(sessionTabs->width(), sessionTabs->barHeight()));
+}
+
 
 // The framework only reports "the user swiped down" (QEvent::PlatformPanel).
 // A card that opens but cannot be swiped away feels broken, so while it is up:
@@ -126,20 +148,44 @@ bool CMyMainWindow::eventFilter(QObject *watched, QEvent *event)
 	}
 
 	if (SystemMenu && SystemMenu->isVisible()){
+		// A combo box popup is a window of its own, so a tap on one of its
+		// items lands outside the card.  It owns the gesture while it is up.
+		// The popup may not have the focus yet on this platform, so look at
+		// the window the event is aimed at as well.
+		if (QApplication::activePopupWidget())
+			return QMainWindow::eventFilter(watched, event);
+		if (watched != NULL && watched->isWidgetType()) {
+			QWidget *w = static_cast<QWidget *>(watched);
+			if (w->window() && w->window()->windowType() == Qt::Popup)
+				return QMainWindow::eventFilter(watched, event);
+		}
+
 		// The card no longer spans the screen, so "outside" means outside the
 		// card rectangle - otherwise a tap to its left would fall through to
 		// the terminal and be typed.
 		const QRect cardRect(SystemMenu->mapToGlobal(QPoint(0, 0)),
 		                     SystemMenu->size());
+		// The tab strip is above the card and stays usable while it is open,
+		// so a tap there must reach the strip and not close the card.
+		const QRect stripRect = tabStripRect();
 
 		switch (event->type()){
 		case QEvent::TouchBegin: {
 			QTouchEvent *pTouch = static_cast<QTouchEvent *>(event);
 			if (!pTouch->touchPoints().isEmpty()){
 				const QPointF sp = pTouch->touchPoints().at(0).screenPos();
+				const QPoint pt((int)sp.x(), (int)sp.y());
 				_menuDownY = (int)sp.y();
 				_menuTracking = true;
-				if (!cardRect.contains(QPoint((int)sp.x(), (int)sp.y()))){
+				_menuInScroll = SystemMenu->inScrollArea(pt);
+				if (stripRect.contains(pt)){
+					// On the tab strip: let it through.
+					_menuTracking = false;
+					break;
+				}
+				if (!cardRect.contains(pt) &&
+				    !belongsToUs(watched, SystemMenu,
+				                 SystemMenu->wdgSettingsWindow)){
 					// Finger landed outside the card.
 					SystemMenu->hide();
 					if (console)
@@ -155,7 +201,9 @@ bool CMyMainWindow::eventFilter(QObject *watched, QEvent *event)
 			QTouchEvent *pTouch = static_cast<QTouchEvent *>(event);
 			if (_menuTracking && !pTouch->touchPoints().isEmpty()){
 				const int nY = (int)pTouch->touchPoints().at(0).screenPos().y();
-				if (_menuDownY - nY > 60){        // finger travelled upwards
+				// A drag inside the scrolling list is a scroll, not the
+				// swipe-up that dismisses the card.
+				if (!_menuInScroll && (_menuDownY - nY > 60)){
 					SystemMenu->hide();
 					if (console)
 						console->setFocus();
@@ -171,7 +219,14 @@ bool CMyMainWindow::eventFilter(QObject *watched, QEvent *event)
 			// Same for a mouse (host build / simulator) -- and a fallback for
 			// platforms that turn touches into mouse events.
 			QMouseEvent *pMouse = static_cast<QMouseEvent *>(event);
-			if (!cardRect.contains(pMouse->globalPos())){
+			if (stripRect.contains(pMouse->globalPos())){
+				// On the tab strip: let it through.
+				_menuTracking = false;
+				break;
+			}
+			if (!cardRect.contains(pMouse->globalPos()) &&
+			    !belongsToUs(watched, SystemMenu,
+			                 SystemMenu->wdgSettingsWindow)){
 				SystemMenu->hide();
 				if (console)
 					console->setFocus();
@@ -180,11 +235,13 @@ bool CMyMainWindow::eventFilter(QObject *watched, QEvent *event)
 			}
 			_menuDownY = (int)pMouse->globalY();
 			_menuTracking = true;
+			_menuInScroll = SystemMenu->inScrollArea(pMouse->globalPos());
 			break;
 		}
 		case QEvent::MouseMove: {
 			QMouseEvent *pMouse = static_cast<QMouseEvent *>(event);
-			if (_menuTracking && (_menuDownY - (int)pMouse->globalY()) > 60){
+			if (_menuTracking && !_menuInScroll &&
+			    (_menuDownY - (int)pMouse->globalY()) > 60){
 				SystemMenu->hide();
 				if (console)
 					console->setFocus();

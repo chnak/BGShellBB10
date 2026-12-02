@@ -18,6 +18,7 @@
 #include "bgshelldirs.h"
 #include "uitheme.h"
 #include "keybar.h"
+#include "settingsitems.h"
 #include "TerminalDisplay.h"
 
 #include <QtGui/QListWidget>
@@ -31,6 +32,10 @@ extern QString gTerminalFontFamily;
 namespace {
 
 // [ title / hint ............ control ]
+//
+// For the rows that only exist on this page (the SSH client, the keep-alive
+// note).  The rows that the quick card also shows come from settingsitems,
+// so the two surfaces cannot drift apart.
 QWidget *settingsRow(QWidget *parent, const QString &title,
                      const QString &hint, QWidget *control)
 {
@@ -103,13 +108,41 @@ CMySettingsWindow::CMySettingsWindow(QWidget *parent) :
 	setAutoFillBackground(false);
 }
 
+// One of the rows that the quick card shows too.  The widget, the item and
+// the wiring all come from settingsitems, so the card and this page show and
+// change the same thing.
+QWidget *CMySettingsWindow::addSharedRow(QWidget *parent, QVBoxLayout *body,
+                                          const QString &key, QWidget *extra)
+{
+	const SettingsItem item = settingsItemForKey(key);
+	if (item.key.isEmpty())
+		return NULL;
+
+	QWidget *control = NULL;
+	QWidget *row = settingsItemWidget(item, parent, "page", &control, extra);
+	if (row == NULL || control == NULL)
+		return NULL;
+
+	settingsRememberRow(&_rows, control, item);
+
+	QComboBox *cb = qobject_cast<QComboBox *>(control);
+	if (cb != NULL) {
+		QObject::connect(cb, SIGNAL(currentIndexChanged(int)),
+		                 this, SLOT(onSharedChoice(int)));
+	} else {
+		QObject::connect(control, SIGNAL(toggled(bool)),
+		                 this, SLOT(onSharedToggle(bool)));
+	}
+
+	body->addWidget(row);
+	return row;
+}
+
 int CMySettingsWindow::Init(){
 	QRect r = QApplication::desktop()->screenGeometry(0);
 	int nWidth = r.width();
 	int nHeight = r.height();
 	this->setGeometry(0, 0, nWidth, nHeight);
-
-	QSettings settings;
 
 	QVBoxLayout *root = new QVBoxLayout(this);
 	root->setContentsMargins(22, 18, 22, 20);
@@ -137,12 +170,10 @@ int CMySettingsWindow::Init(){
 	QVBoxLayout *netBody = 0;
 	QFrame *netCard = UiTheme::newCard(content, QString::fromUtf8("连接"), QString(), netBody);
 
-	cbxProxyOn = new QCheckBox(QString::fromUtf8("启用"), netCard);
-	cbxProxyOn->setChecked(settings.value("HttpProxyOn").toInt() != 0);
-	netBody->addWidget(settingsRow(netCard, QString::fromUtf8("HTTP 代理"),
-	                               QString::fromUtf8("装在 Work 分区或有严格防火墙时用；"
-	                                                 "需系统设置里已填好代理"),
-	                               cbxProxyOn));
+	// The proxy is one of the shared rows: the card toggles it too, and
+	// both apply it the same way (write it, then re-read the system proxy).
+	addSharedRow(netCard, netBody, QString::fromLatin1("HttpProxyOn"));
+
 	netBody->addWidget(settingsRow(netCard, QString::fromUtf8("保活"),
 	                               QString::fromUtf8("30 秒一个心跳，熄屏不再掉线（固定）"),
 	                               0));
@@ -181,6 +212,8 @@ int CMySettingsWindow::Init(){
 	QVBoxLayout *lookBody = 0;
 	QFrame *lookCard = UiTheme::newCard(content, QString::fromUtf8("外观"), QString(), lookBody);
 
+	// The font sample sits next to the size combo, so the effect of the
+	// change is visible right there.
 	lblFontSample = new QLabel(QString::fromUtf8("Aa 中文"), lookCard);
 	lblFontSample->setObjectName(tr("lblFontSample"));
 	{
@@ -193,69 +226,13 @@ int CMySettingsWindow::Init(){
 		                                 .arg(UiTheme::hex(UiTheme::Accent)));
 	}
 
-	QComboBox *cbFontSize = new QComboBox(lookCard);
-	cbFontSize->setObjectName(tr("cbFontSize"));
-	cbFontSize->setMaxVisibleItems(9);
-	for(int i=18; i < 52; i += 4){
-	  cbFontSize->addItem(QString::number(i));
-	  if (i == mainWindow->nFontSize)
-	    cbFontSize->setCurrentIndex(cbFontSize->count()-1); // Current Font size
-	}
-
-	QWidget *fontControl = new QWidget(lookCard);
-	QHBoxLayout *fontRow = new QHBoxLayout(fontControl);
-	fontRow->setContentsMargins(0, 0, 0, 0);
-	fontRow->setSpacing(12);
-	fontRow->addWidget(lblFontSample);
-	fontRow->addWidget(cbFontSize);
-
-	lookBody->addWidget(settingsRow(lookCard, QString::fromUtf8("终端字体大小"),
-	                                QString::fromUtf8("也可两指捏合缩放"),
-	                                fontControl));
-
-	QComboBox *cbHistory = new QComboBox(lookCard);
-	cbHistory->setObjectName(tr("cbHistory"));
-	cbHistory->setMaxVisibleItems(9);
-	const int histVals[] = { 500, 1000, 2000, 5000, 10000 };
-	const int nHistCur = settings.value("HistorySize", 2000).toInt();
-	for (int i = 0; i < 5; ++i) {
-	  cbHistory->addItem(QString::number(histVals[i]));
-	  if (histVals[i] == nHistCur)
-	    cbHistory->setCurrentIndex(cbHistory->count() - 1);
-	}
-	lookBody->addWidget(settingsRow(lookCard, QString::fromUtf8("回滚缓冲行数"),
-	                                QString::fromUtf8("终端保留的历史行数"),
-	                                cbHistory));
-
-	// The panels scroll by dragging now, so the bar can shrink to a hairline.
-	// Only the ink changes: the 26 px strip keeps taking a drag in every mode.
-	QComboBox *cbScrollBar = new QComboBox(lookCard);
-	cbScrollBar->setObjectName(tr("cbScrollBar"));
-	cbScrollBar->setMaxVisibleItems(9);
-	cbScrollBar->addItem(QString::fromUtf8("仅滚动时显示"), int(UiTheme::BarAutoHide));
-	cbScrollBar->addItem(QString::fromUtf8("始终显示"), int(UiTheme::BarAlways));
-	cbScrollBar->addItem(QString::fromUtf8("完全隐藏"), int(UiTheme::BarHidden));
-	{
-		const int idx = cbScrollBar->findData(int(UiTheme::scrollBarModeFromConfig()));
-		if (idx >= 0)
-			cbScrollBar->setCurrentIndex(idx);
-	}
-	lookBody->addWidget(settingsRow(lookCard, QString::fromUtf8("面板滚动条"),
-	                                QString::fromUtf8("隐藏后仍可在面板里按住拖动"),
-	                                cbScrollBar));
-
+	addSharedRow(lookCard, lookBody, QString::fromLatin1("FontSize"), lblFontSample);
+	addSharedRow(lookCard, lookBody, QString::fromLatin1("HistorySize"));
+	addSharedRow(lookCard, lookBody, QString::fromLatin1("ScrollBar"));
 	// OSC 52 lets a program in the terminal (tmux/vim yank, a remote ssh
-	// session) put text on the phone clipboard.  On by default; the checkbox
-	// is the switch for users who do not want a remote session overwriting it.
-	QCheckBox *cbxOsc52 = new QCheckBox(QString::fromUtf8("允许"), lookCard);
-	cbxOsc52->setObjectName(tr("cbxOsc52"));
-	cbxOsc52->setChecked(settings.value("Osc52Write", 1).toInt() != 0);
-	QObject::connect(cbxOsc52, SIGNAL(toggled(bool)),
-	                 this, SLOT(onOsc52Toggled(bool)));
-	lookBody->addWidget(settingsRow(lookCard, QString::fromUtf8("远端写入剪贴板"),
-	                                QString::fromUtf8("程序用 OSC 52 把文字放进手机剪贴板；"
-	                                                  "关闭后忽略"),
-	                                cbxOsc52));
+	// session) put text on the phone clipboard.  On by default; the switch
+	// is for users who do not want a remote session overwriting it.
+	addSharedRow(lookCard, lookBody, QString::fromLatin1("Osc52Write"));
 
 	col->addWidget(lookCard);
 
@@ -294,42 +271,43 @@ void CMySettingsWindow::paintEvent(QPaintEvent *)
 	p.fillRect(rect(), UiTheme::Bg);
 }
 
-extern QTermWidget *console;
-void CMySettingsWindow::on_cbFontSize_currentIndexChanged(const QString & text){
-    // User selected something from drop-down list
-    int nSize = text.toInt();
-	mainWindow->nFontSize = nSize;
-
-	// Save new settings
-	QSettings settings;
-	settings.setValue("FontSize", nSize);
-
-	// Create new Font
-	QFont newfont = QFont(QString("Courier New"), 6);
-	newfont.setFamily(gTerminalFontFamily.isEmpty() ? QString("Courier New")
-	                                                : gTerminalFontFamily);
-	newfont.setPixelSize(nSize);
-
-    // Apply new Font/size to Sample Text
-    lblFontSample->setFont(newfont);
-
-    // Apply new Font/size to console
-    if (console)
-        console->setTerminalFont(newfont);
+// A shared row changed.  The value is written and applied by the shared
+// model, so the card and this page cannot behave differently.
+void CMySettingsWindow::onSharedChoice(int index)
+{
+	Q_UNUSED(index);
+	QObject *sender = QObject::sender();
+	SettingsItem item;
+	if (!settingsFindRow(_rows, sender, &item))
+		return;
+	settingsApplyFromControl(item, sender);
+	refreshAfterChange(item);
 }
 
-void CMySettingsWindow::on_cbHistory_currentIndexChanged(const QString &text){
-    int nLines = text.toInt();
-    if (nLines <= 0)
-        return;
+void CMySettingsWindow::onSharedToggle(bool on)
+{
+	Q_UNUSED(on);
+	QObject *sender = QObject::sender();
+	SettingsItem item;
+	if (!settingsFindRow(_rows, sender, &item))
+		return;
+	settingsApplyFromControl(item, sender);
+	refreshAfterChange(item);
+}
 
-    QSettings settings;
-    settings.setValue("HistorySize", nLines);
+// The font sample follows the font size.
+void CMySettingsWindow::refreshAfterChange(const SettingsItem &item)
+{
+	if (item.key != QLatin1String("FontSize"))
+		return;
+	if (!lblFontSample)
+		return;
 
-    // Takes effect on the running session too: only lines that fall out of
-    // the new window are lost, growing the buffer keeps everything.
-    if (console)
-        console->setHistorySize(nLines);
+	QFont fontSample = QFont(QString("Courier New"), 6);
+	fontSample.setFamily(gTerminalFontFamily.isEmpty() ? QString("Courier New")
+	                                                   : gTerminalFontFamily);
+	fontSample.setPixelSize(mainWindow ? mainWindow->nFontSize : 22);
+	lblFontSample->setFont(fontSample);
 }
 
 void CMySettingsWindow::on_cbSshClient_currentIndexChanged(const QString &){
@@ -344,26 +322,6 @@ void CMySettingsWindow::on_cbSshClient_currentIndexChanged(const QString &){
 	}
 	f.write(pick.toAscii());
 	f.close();
-}
-
-void CMySettingsWindow::on_cbScrollBar_currentIndexChanged(const QString &){
-	QComboBox *cb = qobject_cast<QComboBox *>(sender());
-	if (!cb)
-		return;
-	const int mode = cb->itemData(cb->currentIndex()).toInt();
-
-	QSettings settings;
-	settings.setValue("ScrollBar", mode);
-
-	// Live: every bar on screen repaints with the new look.
-	UiTheme::setScrollBarMode(UiTheme::ScrollBarMode(mode));
-}
-
-void CMySettingsWindow::onOsc52Toggled(bool on)
-{
-	// Read at write time by Emulation::oscDispatch, so no live wiring.
-	QSettings settings;
-	settings.setValue("Osc52Write", on ? 1 : 0);
 }
 
 void CMySettingsWindow::on_btnClose_clicked(){
@@ -554,7 +512,7 @@ void CMySettingsWindow::onKeyBarAction()
 		                    + payload;
 		kbList->blockSignals(true);
 		QListWidgetItem *it = new QListWidgetItem(
-		    keyBarRowText(entry.left(entry.indexOf(QLatin1Char('\t'))), payload),
+		    keyBarRowText(label.isEmpty() ? QString("?") : label, payload),
 		    kbList);
 		it->setData(Qt::UserRole, entry);
 		it->setFlags(it->flags() | Qt::ItemIsUserCheckable);

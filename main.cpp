@@ -218,6 +218,10 @@ bool myEventFilter(void *message) {
     		}
     		if (sessionTabs)
 			sessionTabs->setGeometry(0, 0, r.width()+1, r.height()-nKBHeight);
+		// The settings card keeps clear of the keyboard, so it has to
+		// move when the keyboard comes or goes.
+		if (SystemMenu)
+			SystemMenu->SetGeometry();
     		
 			//font = QFont(QString("Courier New"), 6);
 			font.setPixelSize(mainWindow->nFontSize);
